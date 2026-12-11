@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>D&D 5e Diminishing Hit Point Calculator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0d1117',
+            card: '#161b22',
+            elevated: '#1c2128',
+            line: '#21262d',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* iOS Safari & 3x Retina optimizations */
+    html, body {
+      background-color: #0d1117;
+      color: #f3f4f6;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      font-variant-numeric: tabular-nums;
+    }
+
+    * {
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Prevent iOS Safari auto-zoom on focus (requires >= 16px on mobile) */
+    select, input {
+      font-size: 16px !important;
+    }
+    @media (min-width: 768px) {
+      select, input {
+        font-size: 14px !important;
+      }
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Safe-area aware sticky header and bottom container */
+    .safe-header {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    .safe-main {
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+      padding-bottom: max(2.25rem, calc(env(safe-area-inset-bottom) + 1.5rem));
+    }
+
+    /* Smooth momentum scrolling for Lookup Matrix on iOS */
+    .ios-scroll {
+      -webkit-overflow-scrolling: touch;
+    }
+    .ios-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .ios-scroll::-webkit-scrollbar-track {
+      background: #0d1117;
+    }
+    .ios-scroll::-webkit-scrollbar-thumb {
+      background: #30363d;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Sticky Notch-Aware Header -->
+  <header class="sticky top-0 z-30 bg-[#0d1117]/92 backdrop-blur-md border-b border-[#21262d] safe-header pb-3">
+    <div id="headerInner" class="mx-auto max-w-[460px] flex items-center justify-between gap-2 transition-all duration-300">
+      <!-- App Title & Emblem -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-[#161b22] border border-[#30363d] flex items-center justify-center shrink-0 text-amber-400 shadow-inner">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"></polygon>
+            <polyline points="12 22 12 12"></polyline>
+            <polyline points="21 7 12 12 3 7"></polyline>
+            <line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[15px] sm:text-base font-extrabold tracking-tight text-[#f3f4f6] truncate leading-tight">
+            D&amp;D 5e Diminishing HP
+          </h1>
+          <p class="text-[11px] text-slate-400 truncate leading-tight mt-0.5">
+            100% &rarr; 60% Linear &bull; Weighted Multiclass
+          </p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Subtle Reset + Out-of-the-way Basic | Advanced Switch -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="resetAllBtn" type="button" aria-label="Reset Calculator" title="Reset to default"
+          class="w-11 h-11 rounded-xl bg-[#161b22] hover:bg-[#1c2128] active:scale-95 border border-[#21262d] text-slate-400 hover:text-slate-200 flex items-center justify-center transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+            <path d="M3 3v5h5"></path>
+          </svg>
+        </button>
+
+        <!-- Discreet Segmented Pill Switch (44px tall for effortless thumb tap) -->
+        <div role="tablist" aria-label="Interface Mode" class="inline-flex items-center bg-[#161b22] p-1 rounded-xl border border-[#21262d] h-11">
+          <button id="modeBasicBtn" type="button" role="tab" aria-selected="true"
+            class="h-9 px-3 rounded-lg text-xs font-bold transition-all bg-amber-500 text-[#0d1117] shadow-sm">
+            Basic
+          </button>
+          <button id="modeAdvancedBtn" type="button" role="tab" aria-selected="false"
+            class="h-9 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200">
+            Advanced
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="appShell" class="mx-auto max-w-[460px] pt-4 safe-main transition-all duration-300">
+    <div id="workspaceGrid" class="grid grid-cols-1 gap-4 items-start">
+
+      <!-- PRIMARY COLUMN: Hero HP Output + Basic Controls -->
+      <div id="primaryColumn" class="space-y-4">
+
+        <!-- Hero Max HP Summary Card -->
+        <section class="bg-[#161b22] border border-[#30363d] rounded-2xl p-4 sm:p-5 shadow-lg relative overflow-hidden">
+          <div class="absolute top-0 left-0 w-1.5 h-full bg-gradient-to-b from-amber-400 to-amber-600"></div>
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                  Maximum Hit Points
+                </span>
+                <span id="heroCoordBadge" class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                  Chart: Row 5 &bull; Col 12
+                </span>
+              </div>
+
+              <div class="mt-1.5 flex items-baseline gap-2">
+                <span id="heroTotalHp" class="text-5xl sm:text-6xl font-extrabold font-mono tracking-tight text-[#f3f4f6] tabular-nums">
+                  57
+                </span>
+                <span class="text-sm font-extrabold uppercase tracking-wider text-amber-400">HP</span>
+              </div>
+            </div>
+
+            <!-- 44px+ Copy HP Button -->
+            <button id="copyHeroHpBtn" type="button"
+              class="h-11 px-3.5 rounded-xl bg-[#1c2128] hover:bg-amber-500/15 hover:text-amber-300 hover:border-amber-500/40 active:scale-95 text-slate-200 border border-[#30363d] text-xs font-bold transition flex items-center gap-1.5 shrink-0">
+              <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>Copy</span>
+            </button>
+          </div>
+
+          <!-- Quick Summary Pills (2x2 on 428px portrait, 4-col on wider) -->
+          <div class="mt-3.5 pt-3 border-t border-[#21262d] grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-mono">
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117]/80 border border-[#21262d] flex items-center justify-between">
+              <span class="text-slate-400">Level</span>
+              <span id="pillTotalLvl" class="font-bold text-[#f3f4f6]">L5</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117]/80 border border-[#21262d] flex items-center justify-between">
+              <span class="text-slate-400">Hit Die</span>
+              <span id="pillTableDie" class="font-bold text-amber-300">d10</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117]/80 border border-[#21262d] flex items-center justify-between">
+              <span class="text-slate-400">D + B</span>
+              <span id="pillDPlusB" class="font-bold text-[#f3f4f6]">12</span>
+            </div>
+            <div class="px-2.5 py-1.5 rounded-lg bg-[#0d1117]/80 border border-[#21262d] flex items-center justify-between">
+              <span class="text-slate-400">Gain %</span>
+              <span id="pillGainPct" class="font-bold text-emerald-400">91.6%</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1. Classes & Levels Card (Up to 4 classes) -->
+        <section class="bg-[#161b22] border border-[#21262d] rounded-2xl p-4 shadow-md space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Classes &amp; Levels <span class="text-slate-500 font-normal normal-case">(up to 4)</span>
+            </h2>
+            <span id="totalLevelBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 tabular-nums">
+              Total: 5 / 20
+            </span>
+          </div>
+
+          <!-- Dynamic Stacked Class Cards -->
+          <div id="classRowsContainer" class="space-y-3">
+            <!-- Injected via JS -->
+          </div>
+
+          <!-- Full-Width 46px '+ Add Multiclass' Button -->
+          <button id="addClassBtn" type="button"
+            class="w-full h-[46px] rounded-xl text-xs font-bold bg-[#1c2128] hover:bg-amber-500/15 hover:text-amber-300 hover:border-amber-500/40 active:scale-[0.99] text-slate-200 border border-[#30363d] transition flex items-center justify-center gap-2 disabled:opacity-40 disabled:pointer-events-none">
+            <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span id="addClassBtnLabel">Add Multiclass (up to 4)</span>
+          </button>
+        </section>
+
+        <!-- 2. Per-Level Bonus (B) Card -->
+        <section class="bg-[#161b22] border border-[#21262d] rounded-2xl p-4 shadow-md space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Per-Level Bonus <span class="font-mono text-amber-400">(B)</span>
+            </h2>
+            <span id="bonusTotalBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-[#0d1117] text-[#f3f4f6] border border-[#30363d] tabular-nums">
+              B = +2 / lvl
+            </span>
+          </div>
+
+          <!-- 2-Column Mobile Grid for CON Modifier & Misc Bonus Steppers -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <!-- CON Modifier Stepper (-3 to +10) -->
+            <div class="p-2.5 rounded-xl bg-[#0d1117]/90 border border-[#21262d] flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-200">CON Mod</span>
+                <span class="text-[10px] font-mono text-slate-500">-3..+10</span>
+              </div>
+              <div class="flex items-center justify-between bg-[#161b22] border border-[#30363d] rounded-xl p-0.5">
+                <button id="conDecBtn" type="button" aria-label="Decrease Constitution Modifier"
+                  class="w-11 h-11 rounded-lg hover:bg-[#21262d] active:scale-95 text-slate-200 font-extrabold text-lg flex items-center justify-center transition">
+                  &minus;
+                </button>
+                <span id="conValDisplay" class="font-mono font-extrabold text-base text-amber-300 tabular-nums">
+                  +2
+                </span>
+                <button id="conIncBtn" type="button" aria-label="Increase Constitution Modifier"
+                  class="w-11 h-11 rounded-lg hover:bg-[#21262d] active:scale-95 text-slate-200 font-extrabold text-lg flex items-center justify-center transition">
+                  +
+                </button>
+              </div>
+            </div>
+
+            <!-- Misc Per-Level Bonus Stepper (-2 to +10) -->
+            <div class="p-2.5 rounded-xl bg-[#0d1117]/90 border border-[#21262d] flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-200">Misc / Boon</span>
+                <span class="text-[10px] font-mono text-slate-500">-2..+10</span>
+              </div>
+              <div class="flex items-center justify-between bg-[#161b22] border border-[#30363d] rounded-xl p-0.5">
+                <button id="miscDecBtn" type="button" aria-label="Decrease Misc Bonus"
+                  class="w-11 h-11 rounded-lg hover:bg-[#21262d] active:scale-95 text-slate-200 font-extrabold text-lg flex items-center justify-center transition">
+                  &minus;
+                </button>
+                <span id="miscValDisplay" class="font-mono font-extrabold text-base text-slate-100 tabular-nums">
+                  +0
+                </span>
+                <button id="miscIncBtn" type="button" aria-label="Increase Misc Bonus"
+                  class="w-11 h-11 rounded-lg hover:bg-[#21262d] active:scale-95 text-slate-200 font-extrabold text-lg flex items-center justify-center transition">
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 46px-Tall Toggle Pills for Tough & Hill Dwarf / Draconic -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="toughPillBtn" type="button" aria-pressed="false"
+              class="min-h-[46px] px-3.5 py-2 rounded-xl border text-left transition flex items-center justify-between active:scale-[0.99]">
+              <div>
+                <div class="text-xs font-bold leading-tight">Tough Feat</div>
+                <div class="text-[11px] opacity-75 leading-tight mt-0.5">+2 HP per level</div>
+              </div>
+              <span class="font-mono text-xs font-extrabold px-2 py-1 rounded-lg bg-black/25">+2</span>
+            </button>
+
+            <button id="ancestryPillBtn" type="button" aria-pressed="false"
+              class="min-h-[46px] px-3.5 py-2 rounded-xl border text-left transition flex items-center justify-between active:scale-[0.99]">
+              <div>
+                <div class="text-xs font-bold leading-tight">Hill Dwarf / Draconic</div>
+                <div class="text-[11px] opacity-75 leading-tight mt-0.5">+1 HP per level</div>
+              </div>
+              <span class="font-mono text-xs font-extrabold px-2 py-1 rounded-lg bg-black/25">+1</span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- ADVANCED ANALYTICAL COLUMN (Hidden in Basic Mode) -->
+      <div id="advancedColumn" class="hidden space-y-4">
+
+        <!-- 1. 2x2 KPI Grid (4 columns on desktop) -->
+        <section class="grid grid-cols-2 xl:grid-cols-4 gap-3">
+          <!-- KPI 1: Max HP (Rounded D) + Unrounded D_raw -->
+          <div class="bg-[#161b22] border border-amber-500/35 rounded-2xl p-3.5 shadow-md">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-amber-400/90">Max HP (Rounded D)</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="advKpiTotalHp" class="text-2xl sm:text-3xl font-extrabold font-mono text-[#f3f4f6] tabular-nums">57</span>
+              <span class="text-xs font-bold text-amber-400">HP</span>
+            </div>
+            <div id="advKpiUnroundedNote" class="mt-1 text-[11px] font-mono text-slate-400 truncate">
+              Unrounded D_raw: 57 HP
+            </div>
+          </div>
+
+          <!-- KPI 2: vs Standard 5e Fixed HP -->
+          <div class="bg-[#161b22] border border-[#21262d] rounded-2xl p-3.5 shadow-md">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">vs. Standard 5e</div>
+            <div class="mt-1 flex items-baseline gap-1.5 flex-wrap">
+              <span id="advKpiDeltaHp" class="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400 tabular-nums">+13</span>
+              <span id="advKpiDeltaPct" class="text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 tabular-nums">
+                +29.5%
+              </span>
+            </div>
+            <div id="advKpiStdHp" class="mt-1 text-[11px] font-mono text-slate-400 truncate">
+              Standard 5e: 44 HP
+            </div>
+          </div>
+
+          <!-- KPI 3: Level L Gain % & HP Gained at Level L -->
+          <div class="bg-[#161b22] border border-[#21262d] rounded-2xl p-3.5 shadow-md">
+            <div id="advKpiGainLabel" class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Level 5 Gain</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="advKpiGainPct" class="text-2xl sm:text-3xl font-extrabold font-mono text-amber-300 tabular-nums">91.58%</span>
+            </div>
+            <div id="advKpiLevelStep" class="mt-1 text-[11px] font-mono text-slate-400 truncate">
+              Gained at L5: +11 HP
+            </div>
+          </div>
+
+          <!-- KPI 4: Multiplier M(L) & Lookup Table Coordinate -->
+          <div class="bg-[#161b22] border border-[#21262d] rounded-2xl p-3.5 shadow-md">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Multiplier M(L)</div>
+            <div class="mt-1 flex items-baseline gap-1.5">
+              <span id="advKpiMultiplier" class="text-2xl sm:text-3xl font-extrabold font-mono text-sky-300 tabular-nums">4.79x</span>
+            </div>
+            <div id="advKpiCoord" class="mt-1 text-[11px] font-mono text-slate-400 truncate">
+              Table: Row 5, Col 12
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Interactive Touch-Scrubbable SVG Progression Chart -->
+        <section class="bg-[#161b22] border border-[#21262d] rounded-2xl p-4 shadow-md space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-[#f3f4f6]">HP Progression Curve (L1–L20)</h3>
+              <p class="text-[11px] text-slate-400">Tap or drag across chart to inspect any level</p>
+            </div>
+
+            <!-- Toggleable Overlays -->
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <label class="min-h-[36px] inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-lg bg-[#0d1117] border border-[#30363d] text-slate-300 font-medium">
+                <input id="toggleRawCurve" type="checkbox" class="w-4 h-4 rounded accent-sky-400 cursor-pointer" />
+                <span>Unrounded D_raw</span>
+              </label>
+              <label class="min-h-[36px] inline-flex items-center gap-1.5 cursor-pointer select-none px-2.5 py-1 rounded-lg bg-[#0d1117] border border-[#30363d] text-slate-300 font-medium">
+                <input id="toggleMaxCeiling" type="checkbox" class="w-4 h-4 rounded accent-slate-400 cursor-pointer" />
+                <span>100% Ceiling</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Pinned Inspection Readout Bar (Zero off-screen clipping on 428px phone) -->
+          <div class="p-2.5 rounded-xl bg-[#0d1117] border border-[#21262d] flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+            <div class="flex items-center gap-2">
+              <span id="inspectLvlBadge" class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">
+                Lvl 5
+              </span>
+              <span id="inspectGainRate" class="text-slate-400">91.58%</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>Chart: <strong id="inspectChartHp" class="text-amber-400">57 HP</strong></span>
+              <span id="inspectRawWrap" class="hidden">Raw: <strong id="inspectRawHp" class="text-sky-300">57 HP</strong></span>
+              <span>5e: <strong id="inspectStdHp" class="text-emerald-400">44 HP</strong></span>
+              <span id="inspectDelta" class="text-emerald-400 font-bold">(+13)</span>
+            </div>
+          </div>
+
+          <!-- Responsive 3x Retina SVG Canvas -->
+          <div class="w-full select-none">
+            <svg id="curveSvg" viewBox="0 0 760 290" class="w-full h-auto overflow-visible touch-none" role="img" aria-label="D&D 5e Hit Point Progression Chart">
+              <defs>
+                <linearGradient id="goldAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28" />
+                  <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0" />
+                </linearGradient>
+              </defs>
+              <g id="svgGridGroup"></g>
+              <path id="svgMaxCeilingPath" fill="none" stroke="#64748b" stroke-width="1.5" stroke-dasharray="3 4" />
+              <path id="svgRawCurvePath" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="4 3" />
+              <path id="svgAreaPath" fill="url(#goldAreaGrad)" />
+              <path id="svgStdLinePath" fill="none" stroke="#10b981" stroke-width="2.4" stroke-dasharray="6 4" stroke-linecap="round" stroke-linejoin="round" />
+              <path id="svgMainLinePath" fill="none" stroke="#fbbf24" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" />
+              <line id="svgActiveLevelMarker" x1="0" y1="18" x2="0" y2="252" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="3 3" opacity="0.8" />
+              <g id="svgNodesGroup"></g>
+            </svg>
+          </div>
+
+          <!-- Legend Footer -->
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-400 pt-1">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-1 rounded-full bg-amber-400 inline-block"></span>
+              Exact Linear (Rounded D)
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-3 h-0.5 border-t-2 border-dashed border-emerald-400 inline-block"></span>
+              Standard 5e Fixed
+            </span>
+          </div>
+        </section>
+
+        <!-- 3. Multiclass Mix & 3-Way Comparison Card -->
+        <section class="bg-[#161b22] border border-[#21262d] rounded-2xl p-4 shadow-md space-y-3.5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+            <h3 class="text-sm font-bold text-[#f3f4f6]">Multiclass Mix &amp; 3-Way Comparison</h3>
+            <span id="weightedFormulaSummary" class="text-xs font-mono text-amber-300">
+              D_raw = 50 / 5 = 10.00 &rarr; d10
+            </span>
+          </div>
+
+          <!-- Color-Coded Stacked Proportion Bar -->
+          <div class="space-y-2">
+            <div id="classProportionBar" class="w-full h-3.5 rounded-full bg-[#0d1117] overflow-hidden flex gap-0.5 p-0.5 border border-[#30363d]">
+              <!-- Segments injected by JS -->
+            </div>
+            <div id="classProportionLegend" class="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-slate-300">
+              <!-- Legend items injected by JS -->
+            </div>
+          </div>
+
+          <!-- Clean 3-Row Mobile Comparison -->
+          <div class="divide-y divide-[#21262d] rounded-xl bg-[#0d1117] border border-[#21262d] overflow-hidden">
+            <div class="p-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-amber-400">1. Chart Table HP (Rounded D)</div>
+                <div id="compChartSub" class="text-[11px] text-slate-400">Uses rounded d10 (D+B = 12)</div>
+              </div>
+              <div id="compChartHp" class="font-mono text-lg font-extrabold text-[#f3f4f6] shrink-0">57 HP</div>
+            </div>
+
+            <div class="p-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-sky-300">2. Unrounded D_raw HP</div>
+                <div id="compRawSub" class="text-[11px] text-slate-400">Exact 57.47 before floor</div>
+              </div>
+              <div id="compRawHp" class="font-mono text-lg font-extrabold text-sky-300 shrink-0">57 HP</div>
+            </div>
+
+            <div class="p-3 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-xs font-bold text-emerald-400">3. Standard 5e Fixed HP</div>
+                <div id="compStdSub" class="text-[11px] text-slate-400">Class 1 full L1 die, avg after</div>
+              </div>
+              <div id="compStdHp" class="font-mono text-lg font-extrabold text-emerald-400 shrink-0">44 HP</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Segmented Reference Drawer (3 Thumb-Friendly Tabs) -->
+        <section class="bg-[#161b22] border border-[#21262d] rounded-2xl shadow-md overflow-hidden">
+          <!-- 3-Tab Segmented Navigation -->
+          <div class="p-2 bg-[#0d1117]/70 border-b border-[#21262d] grid grid-cols-3 gap-1.5" role="tablist">
+            <button type="button" data-adv-tab="matrix"
+              class="adv-tab-btn min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-[#0d1117] shadow-xs">
+              Lookup Matrix
+            </button>
+            <button type="button" data-adv-tab="progression"
+              class="adv-tab-btn min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-slate-200 hover:bg-[#161b22]">
+              20-Lvl Breakdown
+            </button>
+            <button type="button" data-adv-tab="formulas"
+              class="adv-tab-btn min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-slate-200 hover:bg-[#161b22]">
+              Formulas &amp; Legend
+            </button>
+          </div>
+
+          <!-- TAB 1: Static Lookup Matrix (L = 1..20, D+B = 6..20) -->
+          <div id="tabPanelMatrix" class="p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="matrixInspectedReadout" class="text-xs font-mono text-slate-300">
+                Active: <strong class="text-amber-300">[L=5, D+B=12] = 57 HP</strong>
+              </div>
+              <button id="jumpToCellBtn" type="button"
+                class="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/35 text-xs font-bold transition active:scale-95">
+                Jump to My Cell
+              </button>
+            </div>
+
+            <div id="matrixScrollContainer" class="overflow-auto ios-scroll max-h-[360px] border border-[#30363d] rounded-xl bg-[#0d1117]">
+              <table id="staticLookupMatrix" class="w-full text-center border-collapse font-mono text-xs">
+                <!-- Matrix generated by JS -->
+              </table>
+            </div>
+            <p class="text-[11px] text-slate-400">
+              Tap any cell to inspect its coordinates. Rows = Total Level (1–20); Columns = D + B (6–20).
+            </p>
+          </div>
+
+          <!-- TAB 2: 20-Level Breakdown Table -->
+          <div id="tabPanelProgression" class="hidden p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs text-slate-400">
+              <span>Tap any row to set character level</span>
+              <span id="progTableBadge" class="font-mono font-bold text-amber-300">D + B = 12</span>
+            </div>
+
+            <div class="overflow-x-auto ios-scroll border border-[#30363d] rounded-xl bg-[#0d1117]">
+              <table class="w-full text-left border-collapse text-xs font-mono">
+                <thead>
+                  <tr class="bg-[#161b22] border-b border-[#30363d] text-[11px] font-bold uppercase text-slate-400">
+                    <th class="py-2.5 px-2.5">Lvl</th>
+                    <th class="py-2.5 px-2 text-right">Gain %</th>
+                    <th class="py-2.5 px-2 text-right">+HP</th>
+                    <th class="py-2.5 px-2.5 text-right text-amber-400">Total</th>
+                    <th class="py-2.5 px-2.5 text-right text-emerald-400">5e</th>
+                  </tr>
+                </thead>
+                <tbody id="progressionTableBody" class="divide-y divide-[#21262d]">
+                  <!-- Rows injected by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB 3: Formulas & Printable Legend -->
+          <div id="tabPanelFormulas" class="hidden p-4 space-y-3.5">
+            <!-- Evaluated Formula -->
+            <div class="p-3 rounded-xl bg-[#0d1117] border border-[#21262d] space-y-1">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Live Evaluated Equation</div>
+              <code id="liveEvaluatedMath" class="block font-mono text-xs text-amber-300 break-all leading-relaxed">
+                floor((10 + 2) * (5 - (5 * 4) / 95)) = 57
+              </code>
+            </div>
+
+            <!-- Copy Card 1: Google Sheets / Excel -->
+            <div class="p-3 rounded-xl bg-[#0d1117] border border-[#21262d] space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-200">Google Sheets / Excel Formula</span>
+                <button id="copySheetsBtn" type="button"
+                  class="min-h-[46px] px-4 rounded-xl bg-[#1c2128] hover:bg-amber-500 hover:text-[#0d1117] text-slate-100 border border-[#30363d] text-xs font-bold transition active:scale-95 shrink-0">
+                  Copy Formula
+                </button>
+              </div>
+              <code id="sheetsFormulaText" class="block font-mono text-[11px] text-emerald-300 bg-[#161b22] p-2.5 rounded-lg border border-[#21262d] overflow-x-auto whitespace-nowrap">
+                =FLOOR((ROUND(SUMPRODUCT(Levels, Dice)/SUM(Levels), 0) + B) * (L - (L*(L-1))/95), 1)
+              </code>
+            </div>
+
+            <!-- Copy Card 2: Foundry VTT / Roll20 -->
+            <div class="p-3 rounded-xl bg-[#0d1117] border border-[#21262d] space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-200">Foundry VTT / Roll20 Macro</span>
+                <button id="copyVttBtn" type="button"
+                  class="min-h-[46px] px-4 rounded-xl bg-[#1c2128] hover:bg-amber-500 hover:text-[#0d1117] text-slate-100 border border-[#30363d] text-xs font-bold transition active:scale-95 shrink-0">
+                  Copy Macro
+                </button>
+              </div>
+              <code id="vttFormulaText" class="block font-mono text-[11px] text-sky-300 bg-[#161b22] p-2.5 rounded-lg border border-[#21262d] overflow-x-auto whitespace-nowrap">
+                [[floor((10 + 2) * (5 - (5 * (5 - 1)) / 95))]]
+              </code>
+            </div>
+
+            <!-- Copy Card 3: Printable Table Legend Block -->
+            <div class="p-3 rounded-xl bg-[#0d1117] border border-[#21262d] space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-200">Printable Table Legend Block</span>
+                <button id="copyLegendBtn" type="button"
+                  class="min-h-[46px] px-4 rounded-xl bg-[#1c2128] hover:bg-amber-500 hover:text-[#0d1117] text-slate-100 border border-[#30363d] text-xs font-bold transition active:scale-95 shrink-0">
+                  Copy Legend
+                </button>
+              </div>
+              <pre id="printableLegendText" class="font-sans text-xs text-slate-300 bg-[#161b22] p-3 rounded-lg border border-[#21262d] whitespace-pre-wrap leading-relaxed">How to Read Your Max HP:
+1. Hit Die (D): Use your class Hit Die. If multiclassed, compute D_avg = sum(Class Level * Hit Die) / Total Level and round to the nearest whole number (round .5 up).
+2. Column (D + B): Add flat per-level bonuses (B = CON mod + Tough, Hill Dwarf, etc.) to D.
+3. Total HP: Match Total Level (L) row with (D + B) column.</pre>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Standard D&D 5e Classes & Hit Dice
+      const CLASS_PRESETS = [
+        { name: 'Barbarian', die: 12 },
+        { name: 'Fighter', die: 10 },
+        { name: 'Paladin', die: 10 },
+        { name: 'Ranger', die: 10 },
+        { name: 'Artificer', die: 8 },
+        { name: 'Bard', die: 8 },
+        { name: 'Cleric', die: 8 },
+        { name: 'Druid', die: 8 },
+        { name: 'Monk', die: 8 },
+        { name: 'Rogue', die: 8 },
+        { name: 'Warlock', die: 8 },
+        { name: 'Sorcerer', die: 6 },
+        { name: 'Wizard', die: 6 },
+        { name: 'Custom', die: 8 }
+      ];
+
+      // Distinct high-contrast colors for up to 4 multiclass segments
+      const SEGMENT_COLORS = [
+        { bg: 'bg-amber-400', dot: '#fbbf24' },
+        { bg: 'bg-emerald-400', dot: '#34d399' },
+        { bg: 'bg-sky-400', dot: '#38bdf8' },
+        { bg: 'bg-rose-400', dot: '#fb7185' }
+      ];
+
+      // Application State (Defaults to Basic mode)
+      const state = {
+        mode: 'basic', // 'basic' | 'advanced'
+        classes: [
+          { id: 1, preset: 'Fighter', die: 10, level: 5 }
+        ],
+        nextClassId: 2,
+        conMod: 2,
+        hasTough: false,
+        hasAncestry: false,
+        miscBonus: 0,
+        showRawCurve: false,
+        showMaxCeiling: false,
+        inspectedChartLevel: null,
+        activeAdvTab: 'matrix' // 'matrix' | 'progression' | 'formulas'
+      };
+
+      // DOM Element Cache
+      const els = {
+        headerInner: document.getElementById('headerInner'),
+        appShell: document.getElementById('appShell'),
+        workspaceGrid: document.getElementById('workspaceGrid'),
+        primaryColumn: document.getElementById('primaryColumn'),
+        advancedColumn: document.getElementById('advancedColumn'),
+        modeBasicBtn: document.getElementById('modeBasicBtn'),
+        modeAdvancedBtn: document.getElementById('modeAdvancedBtn'),
+        resetAllBtn: document.getElementById('resetAllBtn'),
+
+        // Hero Output
+        heroCoordBadge: document.getElementById('heroCoordBadge'),
+        heroTotalHp: document.getElementById('heroTotalHp'),
+        copyHeroHpBtn: document.getElementById('copyHeroHpBtn'),
+        pillTotalLvl: document.getElementById('pillTotalLvl'),
+        pillTableDie: document.getElementById('pillTableDie'),
+        pillDPlusB: document.getElementById('pillDPlusB'),
+        pillGainPct: document.getElementById('pillGainPct'),
+
+        // Classes & Levels
+        totalLevelBadge: document.getElementById('totalLevelBadge'),
+        classRowsContainer: document.getElementById('classRowsContainer'),
+        addClassBtn: document.getElementById('addClassBtn'),
+        addClassBtnLabel: document.getElementById('addClassBtnLabel'),
+
+        // Per-Level Bonus
+        bonusTotalBadge: document.getElementById('bonusTotalBadge'),
+        conDecBtn: document.getElementById('conDecBtn'),
+        conIncBtn: document.getElementById('conIncBtn'),
+        conValDisplay: document.getElementById('conValDisplay'),
+        miscDecBtn: document.getElementById('miscDecBtn'),
+        miscIncBtn: document.getElementById('miscIncBtn'),
+        miscValDisplay: document.getElementById('miscValDisplay'),
+        toughPillBtn: document.getElementById('toughPillBtn'),
+        ancestryPillBtn: document.getElementById('ancestryPillBtn'),
+
+        // Advanced KPIs
+        advKpiTotalHp: document.getElementById('advKpiTotalHp'),
+        advKpiUnroundedNote: document.getElementById('advKpiUnroundedNote'),
+        advKpiDeltaHp: document.getElementById('advKpiDeltaHp'),
+        advKpiDeltaPct: document.getElementById('advKpiDeltaPct'),
+        advKpiStdHp: document.getElementById('advKpiStdHp'),
+        advKpiGainLabel: document.getElementById('advKpiGainLabel'),
+        advKpiGainPct: document.getElementById('advKpiGainPct'),
+        advKpiLevelStep: document.getElementById('advKpiLevelStep'),
+        advKpiMultiplier: document.getElementById('advKpiMultiplier'),
+        advKpiCoord: document.getElementById('advKpiCoord'),
+
+        // Chart & Pinned Inspection Readout
+        toggleRawCurve: document.getElementById('toggleRawCurve'),
+        toggleMaxCeiling: document.getElementById('toggleMaxCeiling'),
+        inspectLvlBadge: document.getElementById('inspectLvlBadge'),
+        inspectGainRate: document.getElementById('inspectGainRate'),
+        inspectChartHp: document.getElementById('inspectChartHp'),
+        inspectRawWrap: document.getElementById('inspectRawWrap'),
+        inspectRawHp: document.getElementById('inspectRawHp'),
+        inspectStdHp: document.getElementById('inspectStdHp'),
+        inspectDelta: document.getElementById('inspectDelta'),
+        curveSvg: document.getElementById('curveSvg'),
+        svgGridGroup: document.getElementById('svgGridGroup'),
+        svgMaxCeilingPath: document.getElementById('svgMaxCeilingPath'),
+        svgRawCurvePath: document.getElementById('svgRawCurvePath'),
+        svgAreaPath: document.getElementById('svgAreaPath'),
+        svgStdLinePath: document.getElementById('svgStdLinePath'),
+        svgMainLinePath: document.getElementById('svgMainLinePath'),
+        svgActiveLevelMarker: document.getElementById('svgActiveLevelMarker'),
+        svgNodesGroup: document.getElementById('svgNodesGroup'),
+
+        // Multiclass Breakdown & Comparison
+        weightedFormulaSummary: document.getElementById('weightedFormulaSummary'),
+        classProportionBar: document.getElementById('classProportionBar'),
+        classProportionLegend: document.getElementById('classProportionLegend'),
+        compChartHp: document.getElementById('compChartHp'),
+        compChartSub: document.getElementById('compChartSub'),
+        compRawHp: document.getElementById('compRawHp'),
+        compRawSub: document.getElementById('compRawSub'),
+        compStdHp: document.getElementById('compStdHp'),
+        compStdSub: document.getElementById('compStdSub'),
+
+        // Reference Drawer Tabs
+        advTabBtns: document.querySelectorAll('.adv-tab-btn'),
+        tabPanelMatrix: document.getElementById('tabPanelMatrix'),
+        tabPanelProgression: document.getElementById('tabPanelProgression'),
+        tabPanelFormulas: document.getElementById('tabPanelFormulas'),
+        matrixInspectedReadout: document.getElementById('matrixInspectedReadout'),
+        jumpToCellBtn: document.getElementById('jumpToCellBtn'),
+        matrixScrollContainer: document.getElementById('matrixScrollContainer'),
+        staticLookupMatrix: document.getElementById('staticLookupMatrix'),
+        progTableBadge: document.getElementById('progTableBadge'),
+        progressionTableBody: document.getElementById('progressionTableBody'),
+        liveEvaluatedMath: document.getElementById('liveEvaluatedMath'),
+        sheetsFormulaText: document.getElementById('sheetsFormulaText'),
+        vttFormulaText: document.getElementById('vttFormulaText'),
+        printableLegendText: document.getElementById('printableLegendText'),
+        copySheetsBtn: document.getElementById('copySheetsBtn'),
+        copyVttBtn: document.getElementById('copyVttBtn'),
+        copyLegendBtn: document.getElementById('copyLegendBtn')
+      };
+
+      // Helpers
+      function formatSigned(val) {
+        return val >= 0 ? `+${val}` : `${val}`;
+      }
+
+      function clamp(val, min, max) {
+        return Math.min(Math.max(val, min), max);
+      }
+
+      function getTotalLevel() {
+        return state.classes.reduce((sum, c) => sum + c.level, 0);
+      }
+
+      function getBonusPerLevel() {
+        return (
+          state.conMod +
+          (state.hasTough ? 2 : 0) +
+          (state.hasAncestry ? 1 : 0) +
+          state.miscBonus
+        );
+      }
+
+      /**
+       * Core Mathematical Calculations
+       */
+      function calculateCharacterStats() {
+        const L = getTotalLevel();
+        const B = getBonusPerLevel();
+
+        const weightedDieSum = state.classes.reduce((sum, c) => sum + c.level * c.die, 0);
+        const D_raw = weightedDieSum / L;
+        // Table-aligned Hit Die: nearest integer, rounding .5 up
+        const D = Math.floor(D_raw + 0.5 + 1e-9);
+
+        // Cumulative level multiplier: M(L) = L - (L * (L - 1)) / 95
+        const M_L = L - (L * (L - 1)) / 95;
+        const gainPct = 100 - ((L - 1) * (40 / 19));
+
+        // Total Max HP using table-aligned D
+        const exactChartHp = (D + B) * M_L;
+        const totalHp = Math.max(1, Math.floor(exactChartHp + 1e-9));
+
+        // Exact Unrounded Weighted HP using D_raw
+        const exactRawHp = (D_raw + B) * M_L;
+        const unroundedWeightedHp = Math.max(1, Math.floor(exactRawHp + 1e-9));
+
+        // Standard 5e Fixed HP baseline:
+        // Level 1 gets (FirstClassHitDie + B), and each subsequent level i (2..L) adds (Math.floor(ClassHitDie_i / 2) + 1 + B)
+        let std5eHp = 0;
+        state.classes.forEach((cls, idx) => {
+          const avgGain = Math.floor(cls.die / 2) + 1 + B;
+          if (idx === 0) {
+            std5eHp += (cls.die + B) + (cls.level - 1) * avgGain;
+          } else {
+            std5eHp += cls.level * avgGain;
+          }
+        });
+        std5eHp = Math.max(1, std5eHp);
+
+        const deltaVsStd = totalHp - std5eHp;
+        const deltaPctVsStd = std5eHp > 0 ? (deltaVsStd / std5eHp) * 100 : 0;
+
+        // Build 20-level progression curve proportional to current class mix
+        const curveSeries = [];
+        const firstDie = state.classes[0].die;
+        const avgDieWeighted = (D_raw / 2) + 1;
+
+        for (let lvl = 1; lvl <= 20; lvl++) {
+          const m = lvl - (lvl * (lvl - 1)) / 95;
+          const gPct = 100 - ((lvl - 1) * (40 / 19));
+
+          const exactChartLvl = (D + B) * m;
+          const chartLvlHp = Math.max(1, Math.floor(exactChartLvl + 1e-9));
+
+          const prevChartHp = lvl === 1 ? 0 : curveSeries[lvl - 2].chartHp;
+          const stepHp = chartLvlHp - prevChartHp;
+
+          const rawLvlHp = Math.max(1, Math.floor((D_raw + B) * m + 1e-9));
+          const maxCeilingHp = Math.max(1, (D + B) * lvl);
+
+          const stdLvlRaw = lvl === 1
+            ? (firstDie + B)
+            : (firstDie + B) + (lvl - 1) * (avgDieWeighted + B);
+          const stdLvlHp = Math.max(1, Math.floor(stdLvlRaw + 1e-9));
+
+          curveSeries.push({
+            level: lvl,
+            gainPct: gPct,
+            multiplier: m,
+            exactChartHp: exactChartLvl,
+            chartHp: chartLvlHp,
+            stepHp,
+            rawHp: rawLvlHp,
+            stdHp: stdLvlHp,
+            maxHp: maxCeilingHp,
+            delta: chartLvlHp - stdLvlHp
+          });
+        }
+
+        // Ensure level L matches exact multiclass Standard 5e HP and step
+        curveSeries[L - 1].stdHp = std5eHp;
+        curveSeries[L - 1].delta = totalHp - std5eHp;
+        const levelStep = curveSeries[L - 1].stepHp;
+
+        return {
+          L,
+          B,
+          D_raw,
+          D,
+          weightedDieSum,
+          M_L,
+          gainPct,
+          exactChartHp,
+          totalHp,
+          levelStep,
+          exactRawHp,
+          unroundedWeightedHp,
+          std5eHp,
+          deltaVsStd,
+          deltaPctVsStd,
+          curveSeries
+        };
+      }
+
+      // Render Mode Switch & Responsive Container Widths
+      function renderLayoutMode() {
+        const isBasic = state.mode === 'basic';
+
+        if (isBasic) {
+          els.headerInner.className = 'mx-auto max-w-[460px] flex items-center justify-between gap-2 transition-all duration-300';
+          els.appShell.className = 'mx-auto max-w-[460px] pt-4 safe-main transition-all duration-300';
+          els.workspaceGrid.className = 'grid grid-cols-1 gap-4 items-start';
+          els.primaryColumn.className = 'space-y-4';
+          els.advancedColumn.classList.add('hidden');
+
+          els.modeBasicBtn.className = 'h-9 px-3 rounded-lg text-xs font-bold transition-all bg-amber-500 text-[#0d1117] shadow-sm';
+          els.modeBasicBtn.setAttribute('aria-selected', 'true');
+          els.modeAdvancedBtn.className = 'h-9 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200';
+          els.modeAdvancedBtn.setAttribute('aria-selected', 'false');
+        } else {
+          els.headerInner.className = 'mx-auto max-w-[1160px] flex items-center justify-between gap-2 transition-all duration-300';
+          els.appShell.className = 'mx-auto max-w-[1160px] pt-4 safe-main transition-all duration-300';
+          els.workspaceGrid.className = 'grid grid-cols-1 lg:grid-cols-12 gap-5 items-start';
+          els.primaryColumn.className = 'lg:col-span-5 space-y-4';
+          els.advancedColumn.className = 'lg:col-span-7 space-y-4';
+
+          els.modeAdvancedBtn.className = 'h-9 px-3 rounded-lg text-xs font-bold transition-all bg-amber-500 text-[#0d1117] shadow-sm';
+          els.modeAdvancedBtn.setAttribute('aria-selected', 'true');
+          els.modeBasicBtn.className = 'h-9 px-3 rounded-lg text-xs font-semibold transition-all text-slate-400 hover:text-slate-200';
+          els.modeBasicBtn.setAttribute('aria-selected', 'false');
+        }
+      }
+
+      // Render Hero HP Card
+      function renderHeroCard(stats) {
+        const dPlusB = stats.D + stats.B;
+        els.heroTotalHp.textContent = stats.totalHp;
+
+        if (dPlusB >= 6 && dPlusB <= 20) {
+          els.heroCoordBadge.classList.remove('hidden');
+          els.heroCoordBadge.textContent = `Chart: Row ${stats.L} • Col ${dPlusB}`;
+        } else {
+          els.heroCoordBadge.classList.add('hidden');
+        }
+
+        els.pillTotalLvl.textContent = `L${stats.L}`;
+        els.pillTableDie.textContent = `d${stats.D}`;
+        els.pillDPlusB.textContent = `${dPlusB}`;
+        els.pillGainPct.textContent = `${stats.gainPct.toFixed(1)}%`;
+      }
+
+      // Render Class Rows (Stacked mobile-friendly cards with >=44px touch targets)
+      function renderClassRows(totalLevel) {
+        els.totalLevelBadge.textContent = `Total: ${totalLevel} / 20`;
+        const canAddMore = state.classes.length < 4 && totalLevel < 20;
+        els.addClassBtn.disabled = !canAddMore;
+
+        if (state.classes.length >= 4) {
+          els.addClassBtnLabel.textContent = 'Maximum 4 Classes Reached';
+        } else if (totalLevel >= 20) {
+          els.addClassBtnLabel.textContent = 'Maximum Total Level (20) Reached';
+        } else {
+          els.addClassBtnLabel.textContent = 'Add Multiclass (up to 4)';
+        }
+
+        const canRemove = state.classes.length > 1;
+        const canIncrementLevel = totalLevel < 20;
+
+        els.classRowsContainer.innerHTML = state.classes.map((cls, index) => {
+          const presetOptions = CLASS_PRESETS.map(p => {
+            const label = p.name === 'Custom' ? 'Custom' : `${p.name} (d${p.die})`;
+            return `<option value="${p.name}" ${cls.preset === p.name ? 'selected' : ''}>${label}</option>`;
+          }).join('');
+
+          const diePills = [6, 8, 10, 12].map(d => {
+            const active = cls.die === d;
+            return `
+              <button type="button" data-action="set-die" data-id="${cls.id}" data-die="${d}"
+                class="min-w-[44px] h-11 px-2 rounded-xl font-mono text-xs font-extrabold transition active:scale-95 ${
+                  active
+                    ? 'bg-amber-500 text-[#0d1117] shadow-sm'
+                    : 'bg-[#161b22] text-slate-300 border border-[#30363d] hover:border-slate-500'
+                }">
+                d${d}
+              </button>
+            `;
+          }).join('');
+
+          return `
+            <div class="p-3 rounded-xl bg-[#0d1117]/90 border border-[#21262d] space-y-2.5">
+              <!-- Top Row: Class Preset Dropdown + Remove Button -->
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${SEGMENT_COLORS[index].dot}"></span>
+                <select data-action="change-preset" data-id="${cls.id}" aria-label="Class Preset"
+                  class="flex-1 h-11 bg-[#161b22] border border-[#30363d] rounded-xl px-3 font-semibold text-[#f3f4f6] focus:outline-none focus:border-amber-400">
+                  ${presetOptions}
+                </select>
+                ${canRemove ? `
+                  <button type="button" data-action="remove-class" data-id="${cls.id}" aria-label="Remove Class"
+                    class="w-11 h-11 rounded-xl bg-[#161b22] hover:bg-rose-500/15 text-slate-400 hover:text-rose-400 border border-[#30363d] font-bold text-lg flex items-center justify-center shrink-0 transition active:scale-95">
+                    &times;
+                  </button>
+                ` : ''}
+              </div>
+
+              <!-- Bottom Row: 44px Hit Die Pills (Left) + Tactile Level Stepper (Right) -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  ${diePills}
+                </div>
+
+                <div class="flex items-center bg-[#161b22] border border-[#30363d] rounded-xl p-0.5 ml-auto">
+                  <button type="button" data-action="dec-level" data-id="${cls.id}" ${cls.level <= 1 ? 'disabled' : ''}
+                    aria-label="Decrease Class Level"
+                    class="w-11 h-11 rounded-lg hover:bg-[#21262d] active:scale-95 text-slate-200 font-extrabold text-lg flex items-center justify-center transition disabled:opacity-35">
+                    &minus;
+                  </button>
+                  <span class="min-w-[48px] text-center font-mono text-xs font-extrabold text-amber-300 tabular-nums">
+                    Lvl ${cls.level}
+                  </span>
+                  <button type="button" data-action="inc-level" data-id="${cls.id}" ${!canIncrementLevel ? 'disabled' : ''}
+                    aria-label="Increase Class Level"
+                    class="w-11 h-11 rounded-lg hover:bg-[#21262d] active:scale-95 text-slate-200 font-extrabold text-lg flex items-center justify-center transition disabled:opacity-35">
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Per-Level Bonus Controls
+      function renderBonusControls(B) {
+        els.bonusTotalBadge.textContent = `B = ${formatSigned(B)} / lvl`;
+        els.conValDisplay.textContent = formatSigned(state.conMod);
+        els.miscValDisplay.textContent = formatSigned(state.miscBonus);
+
+        // Tough pill
+        if (state.hasTough) {
+          els.toughPillBtn.setAttribute('aria-pressed', 'true');
+          els.toughPillBtn.className = 'min-h-[46px] px-3.5 py-2 rounded-xl border text-left transition flex items-center justify-between active:scale-[0.99] bg-amber-500/15 border-amber-400 text-amber-200';
+        } else {
+          els.toughPillBtn.setAttribute('aria-pressed', 'false');
+          els.toughPillBtn.className = 'min-h-[46px] px-3.5 py-2 rounded-xl border text-left transition flex items-center justify-between active:scale-[0.99] bg-[#0d1117]/90 border-[#21262d] text-slate-300 hover:border-[#30363d]';
+        }
+
+        // Ancestry pill
+        if (state.hasAncestry) {
+          els.ancestryPillBtn.setAttribute('aria-pressed', 'true');
+          els.ancestryPillBtn.className = 'min-h-[46px] px-3.5 py-2 rounded-xl border text-left transition flex items-center justify-between active:scale-[0.99] bg-amber-500/15 border-amber-400 text-amber-200';
+        } else {
+          els.ancestryPillBtn.setAttribute('aria-pressed', 'false');
+          els.ancestryPillBtn.className = 'min-h-[46px] px-3.5 py-2 rounded-xl border text-left transition flex items-center justify-between active:scale-[0.99] bg-[#0d1117]/90 border-[#21262d] text-slate-300 hover:border-[#30363d]';
+        }
+      }
+
+      // Render Advanced Mode Dashboard
+      function renderAdvancedDashboard(stats) {
+        if (state.mode !== 'advanced') return;
+
+        const dPlusB = stats.D + stats.B;
+
+        // 1. 2x2 KPI Grid
+        els.advKpiTotalHp.textContent = stats.totalHp;
+        els.advKpiUnroundedNote.textContent = `Unrounded D_raw: ${stats.unroundedWeightedHp} HP`;
+
+        const deltaSign = stats.deltaVsStd >= 0 ? '+' : '';
+        els.advKpiDeltaHp.textContent = `${deltaSign}${stats.deltaVsStd}`;
+        els.advKpiDeltaPct.textContent = `${deltaSign}${stats.deltaPctVsStd.toFixed(1)}%`;
+        if (stats.deltaVsStd >= 0) {
+          els.advKpiDeltaHp.className = 'text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400 tabular-nums';
+          els.advKpiDeltaPct.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 tabular-nums';
+        } else {
+          els.advKpiDeltaHp.className = 'text-2xl sm:text-3xl font-extrabold font-mono text-rose-400 tabular-nums';
+          els.advKpiDeltaPct.className = 'text-[11px] font-mono font-bold px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 tabular-nums';
+        }
+        els.advKpiStdHp.textContent = `Standard 5e: ${stats.std5eHp} HP`;
+
+        els.advKpiGainLabel.textContent = `Level ${stats.L} Gain`;
+        els.advKpiGainPct.textContent = `${stats.gainPct.toFixed(2)}%`;
+        els.advKpiLevelStep.textContent = `Gained at L${stats.L}: +${stats.levelStep} HP`;
+
+        els.advKpiMultiplier.textContent = `${stats.M_L.toFixed(2)}x`;
+        els.advKpiCoord.textContent = (dPlusB >= 6 && dPlusB <= 20)
+          ? `Table: Row ${stats.L}, Col ${dPlusB}`
+          : `D+B = ${dPlusB} (Custom)`;
+
+        // 2. Render Touch-Scrubbable SVG Chart
+        renderSvgCurve(stats);
+
+        // 3. Multiclass Mix & 3-Way Comparison
+        els.weightedFormulaSummary.textContent =
+          `D_raw = ${stats.weightedDieSum} / ${stats.L} = ${stats.D_raw.toFixed(2)} → d${stats.D}`;
+
+        els.classProportionBar.innerHTML = state.classes.map((cls, idx) => {
+          const pct = (cls.level / stats.L) * 100;
+          return `<div class="${SEGMENT_COLORS[idx].bg} h-full rounded-full transition-all duration-300" style="width: ${pct}%"></div>`;
+        }).join('');
+
+        els.classProportionLegend.innerHTML = state.classes.map((cls, idx) => {
+          const pct = Math.round((cls.level / stats.L) * 100);
+          return `
+            <span class="inline-flex items-center gap-1.5 font-medium">
+              <span class="w-2.5 h-2.5 rounded-full" style="background-color: ${SEGMENT_COLORS[idx].dot}"></span>
+              <span>${cls.preset} ${cls.level} <span class="font-mono text-slate-400">(d${cls.die}, ${pct}%)</span></span>
+            </span>
+          `;
+        }).join('');
+
+        els.compChartHp.textContent = `${stats.totalHp} HP`;
+        els.compChartSub.textContent = `Uses rounded d${stats.D} (D+B = ${dPlusB})`;
+
+        els.compRawHp.textContent = `${stats.unroundedWeightedHp} HP`;
+        els.compRawSub.textContent = `Exact ${stats.exactRawHp.toFixed(2)} before floor`;
+
+        els.compStdHp.textContent = `${stats.std5eHp} HP`;
+        els.compStdSub.textContent = `${state.classes[0].preset} L1 full die, avg after`;
+
+        // 4. Segmented Reference Drawer Panels
+        renderStaticLookupMatrix(stats);
+        renderProgressionTable(stats);
+        renderFormulasTab(stats);
+      }
+
+      // Update Pinned Chart Inspection Readout Bar
+      function updatePinnedChartReadout(row) {
+        els.inspectLvlBadge.textContent = `Lvl ${row.level}`;
+        els.inspectGainRate.textContent = `${row.gainPct.toFixed(2)}%`;
+        els.inspectChartHp.textContent = `${row.chartHp} HP`;
+        els.inspectStdHp.textContent = `${row.stdHp} HP`;
+
+        if (state.showRawCurve) {
+          els.inspectRawWrap.classList.remove('hidden');
+          els.inspectRawHp.textContent = `${row.rawHp} HP`;
+        } else {
+          els.inspectRawWrap.classList.add('hidden');
+        }
+
+        const sign = row.delta >= 0 ? '+' : '';
+        els.inspectDelta.textContent = `(${sign}${row.delta})`;
+        els.inspectDelta.className = row.delta >= 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
+      }
+
+      // Render Interactive SVG Curve Chart
+      function renderSvgCurve(stats) {
+        const rows = stats.curveSeries;
+        const inspectedLvl = state.inspectedChartLevel || stats.L;
+        const inspectedRow = rows[inspectedLvl - 1] || rows[stats.L - 1];
+        updatePinnedChartReadout(inspectedRow);
+
+        const svgW = 760;
+        const svgH = 290;
+        const pad = { top: 18, right: 18, bottom: 34, left: 46 };
+        const plotW = svgW - pad.left - pad.right;
+        const plotH = svgH - pad.top - pad.bottom;
+
+        const maxVal = Math.max(
+          ...rows.map(r => Math.max(
+            r.chartHp,
+            r.stdHp,
+            state.showRawCurve ? r.rawHp : 0,
+            state.showMaxCeiling ? r.maxHp : 0
+          ))
+        );
+
+        const stepSize = maxVal <= 60 ? 10 : maxVal <= 150 ? 25 : maxVal <= 300 ? 50 : 100;
+        const yMax = Math.max(stepSize, Math.ceil((maxVal * 1.06) / stepSize) * stepSize);
+
+        const getX = lvl => pad.left + ((lvl - 1) / 19) * plotW;
+        const getY = hp => pad.top + plotH - (hp / yMax) * plotH;
+
+        // Gridlines & Axis Labels
+        let gridMarkup = '';
+        const yTicks = 5;
+        for (let i = 0; i <= yTicks; i++) {
+          const val = Math.round((yMax / yTicks) * i);
+          const y = getY(val);
+          gridMarkup += `
+            <line x1="${pad.left}" y1="${y}" x2="${svgW - pad.right}" y2="${y}" stroke="#21262d" stroke-width="1.2" />
+            <text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="11">${val}</text>
+          `;
+        }
+
+        for (let l = 1; l <= 20; l++) {
+          const x = getX(l);
+          const isHighlight = l === inspectedLvl;
+          const isMajor = l === 1 || l % 5 === 0 || isHighlight;
+          gridMarkup += `
+            <text x="${x}" y="${svgH - 10}" text-anchor="middle"
+              fill="${isHighlight ? '#fbbf24' : isMajor ? '#94a3b8' : '#475569'}"
+              font-family="JetBrains Mono, monospace"
+              font-weight="${isHighlight ? '800' : '500'}"
+              font-size="11">L${l}</text>
+          `;
+        }
+        els.svgGridGroup.innerHTML = gridMarkup;
+
+        // Curves
+        const mainPts = rows.map(r => `${getX(r.level).toFixed(1)},${getY(r.chartHp).toFixed(1)}`);
+        const stdPts = rows.map(r => `${getX(r.level).toFixed(1)},${getY(r.stdHp).toFixed(1)}`);
+        const rawPts = rows.map(r => `${getX(r.level).toFixed(1)},${getY(r.rawHp).toFixed(1)}`);
+        const maxPts = rows.map(r => `${getX(r.level).toFixed(1)},${getY(r.maxHp).toFixed(1)}`);
+
+        els.svgMainLinePath.setAttribute('d', `M ${mainPts.join(' L ')}`);
+        els.svgStdLinePath.setAttribute('d', `M ${stdPts.join(' L ')}`);
+
+        const baseY = (pad.top + plotH).toFixed(1);
+        els.svgAreaPath.setAttribute('d', `M ${getX(1).toFixed(1)},${baseY} L ${mainPts.join(' L ')} L ${getX(20).toFixed(1)},${baseY} Z`);
+
+        if (state.showRawCurve) {
+          els.svgRawCurvePath.setAttribute('d', `M ${rawPts.join(' L ')}`);
+          els.svgRawCurvePath.style.display = 'block';
+        } else {
+          els.svgRawCurvePath.style.display = 'none';
+        }
+
+        if (state.showMaxCeiling) {
+          els.svgMaxCeilingPath.setAttribute('d', `M ${maxPts.join(' L ')}`);
+          els.svgMaxCeilingPath.style.display = 'block';
+        } else {
+          els.svgMaxCeilingPath.style.display = 'none';
+        }
+
+        // Inspected / Active Level Marker Line
+        const activeX = getX(inspectedLvl);
+        els.svgActiveLevelMarker.setAttribute('x1', activeX);
+        els.svgActiveLevelMarker.setAttribute('x2', activeX);
+        els.svgActiveLevelMarker.setAttribute('y1', pad.top);
+        els.svgActiveLevelMarker.setAttribute('y2', pad.top + plotH);
+
+        // Data Points
+        els.svgNodesGroup.innerHTML = rows.map(r => {
+          const cx = getX(r.level);
+          const cyMain = getY(r.chartHp);
+          const cyStd = getY(r.stdHp);
+          const isInspected = r.level === inspectedLvl;
+
+          return `
+            <g>
+              <circle cx="${cx}" cy="${cyStd}" r="${isInspected ? 4.5 : 2.8}" fill="#0d1117" stroke="#10b981" stroke-width="2" />
+              ${isInspected ? `<circle cx="${cx}" cy="${cyMain}" r="10" fill="#fbbf24" opacity="0.22" />` : ''}
+              <circle cx="${cx}" cy="${cyMain}" r="${isInspected ? 6 : 3.5}" fill="${isInspected ? '#fbbf24' : '#0d1117'}" stroke="#fbbf24" stroke-width="2.2" />
+            </g>
+          `;
+        }).join('');
+      }
+
+      // Touch & Pointer Scrubbing on SVG Chart
+      function handleSvgScrub(clientX) {
+        const rect = els.curveSvg.getBoundingClientRect();
+        if (!rect.width) return;
+
+        const svgW = 760;
+        const padLeft = 46;
+        const padRight = 18;
+        const plotW = svgW - padLeft - padRight;
+
+        const relX = ((clientX - rect.left) / rect.width) * svgW;
+        const ratio = clamp((relX - padLeft) / plotW, 0, 1);
+        const lvl = Math.round(ratio * 19) + 1;
+
+        if (state.inspectedChartLevel !== lvl) {
+          state.inspectedChartLevel = lvl;
+          const stats = calculateCharacterStats();
+          renderSvgCurve(stats);
+        }
+      }
+
+      // Render Tab 1: Static Lookup Matrix (L = 1..20, D+B = 6..20)
+      function renderStaticLookupMatrix(stats) {
+        const activeL = stats.L;
+        const activeCol = stats.D + stats.B;
+        const inBounds = activeCol >= 6 && activeCol <= 20;
+
+        els.matrixInspectedReadout.innerHTML = inBounds
+          ? `Active: <strong class="text-amber-300">[L=${activeL}, D+B=${activeCol}] = ${stats.totalHp} HP</strong>`
+          : `Active D+B = ${activeCol} (outside 6–20) &rarr; <strong class="text-amber-300">${stats.totalHp} HP</strong>`;
+
+        let headerHtml = '<thead><tr class="bg-[#161b22] border-b border-[#30363d] text-slate-400 font-bold">';
+        headerHtml += '<th class="py-2.5 px-2.5 sticky top-0 left-0 bg-[#161b22] border-r border-[#30363d] z-20 text-left">L\\D+B</th>';
+        for (let col = 6; col <= 20; col++) {
+          const isColMatch = col === activeCol;
+          headerHtml += `<th class="py-2.5 px-2.5 sticky top-0 z-10 ${isColMatch ? 'bg-amber-500/20 text-amber-300' : 'bg-[#161b22]'}">${col}</th>`;
+        }
+        headerHtml += '</tr></thead>';
+
+        let bodyHtml = '<tbody class="divide-y divide-[#21262d]">';
+        for (let l = 1; l <= 20; l++) {
+          const isRowMatch = l === activeL;
+          const mult = l - (l * (l - 1)) / 95;
+
+          bodyHtml += `<tr class="${isRowMatch ? 'bg-amber-500/10' : ''}">`;
+          bodyHtml += `<td class="py-2 px-2.5 sticky left-0 border-r border-[#30363d] font-bold text-left z-10 ${
+            isRowMatch ? 'bg-[#262015] text-amber-300' : 'bg-[#161b22] text-slate-300'
+          }">${l}</td>`;
+
+          for (let col = 6; col <= 20; col++) {
+            const cellHp = Math.floor(col * mult + 1e-9);
+            const isExact = isRowMatch && col === activeCol;
+            const isCross = isRowMatch || col === activeCol;
+
+            let cellClass = 'py-2 px-2.5 text-slate-400 cursor-pointer hover:bg-[#1c2128]';
+            if (isExact) {
+              cellClass = 'py-2 px-2.5 bg-amber-500 text-[#0d1117] font-extrabold cursor-pointer';
+            } else if (isCross) {
+              cellClass = 'py-2 px-2.5 bg-amber-500/10 text-slate-200 font-semibold cursor-pointer';
+            }
+
+            bodyHtml += `<td data-cell-l="${l}" data-cell-col="${col}" data-cell-hp="${cellHp}" ${isExact ? 'id="activeMatrixCell"' : ''} class="${cellClass}">${cellHp}</td>`;
+          }
+          bodyHtml += '</tr>';
+        }
+        bodyHtml += '</tbody>';
+
+        els.staticLookupMatrix.innerHTML = headerHtml + bodyHtml;
+      }
+
+      // Center Active Cell inside Matrix Scroll Container
+      function centerActiveMatrixCell() {
+        const container = els.matrixScrollContainer;
+        const cell = document.getElementById('activeMatrixCell');
+        if (!container || !cell) return;
+
+        const targetLeft = cell.offsetLeft - container.clientWidth / 2 + cell.offsetWidth / 2;
+        const targetTop = cell.offsetTop - container.clientHeight / 2 + cell.offsetHeight / 2;
+        container.scrollTo({
+          left: Math.max(0, targetLeft),
+          top: Math.max(0, targetTop),
+          behavior: 'smooth'
+        });
+      }
+
+      // Render Tab 2: 20-Level Breakdown Table
+      function renderProgressionTable(stats) {
+        const dPlusB = stats.D + stats.B;
+        els.progTableBadge.textContent = `D + B = ${dPlusB}`;
+
+        els.progressionTableBody.innerHTML = stats.curveSeries.map(r => {
+          const isCurrent = r.level === stats.L;
+          return `
+            <tr data-target-lvl="${r.level}" class="cursor-pointer transition-colors ${
+              isCurrent ? 'bg-amber-500/15 font-bold text-white' : 'hover:bg-[#161b22] text-slate-300'
+            }">
+              <td class="py-2.5 px-2.5 ${isCurrent ? 'text-amber-300' : ''}">
+                ${isCurrent ? `▶ L${r.level}` : `L${r.level}`}
+              </td>
+              <td class="py-2.5 px-2 text-right text-slate-400">${r.gainPct.toFixed(1)}%</td>
+              <td class="py-2.5 px-2 text-right text-slate-300">+${r.stepHp}</td>
+              <td class="py-2.5 px-2.5 text-right font-extrabold text-amber-400">${r.chartHp}</td>
+              <td class="py-2.5 px-2.5 text-right text-emerald-400">${r.stdHp}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      // Scale or Adjust Character Classes to Match a Tapped Level in Breakdown Table
+      function setCharacterTotalLevel(targetL) {
+        const currentL = getTotalLevel();
+        if (targetL === currentL || targetL < 1 || targetL > 20) return;
+
+        if (state.classes.length === 1) {
+          state.classes[0].level = targetL;
+        } else if (targetL < state.classes.length) {
+          // Trim excess classes if target level is smaller than number of classes
+          state.classes = state.classes.slice(0, targetL);
+          state.classes.forEach(c => { c.level = 1; });
+        } else {
+          // Proportional scaling preserving at least 1 level per class
+          const scaled = state.classes.map(c => ({
+            cls: c,
+            raw: (c.level / currentL) * targetL
+          }));
+          scaled.forEach(item => {
+            item.cls.level = Math.max(1, Math.floor(item.raw));
+          });
+          let assigned = scaled.reduce((sum, item) => sum + item.cls.level, 0);
+
+          while (assigned < targetL) {
+            // Add to class with largest fractional remainder
+            scaled.sort((a, b) => (b.raw - b.cls.level) - (a.raw - a.cls.level));
+            scaled[0].cls.level += 1;
+            assigned += 1;
+          }
+          while (assigned > targetL) {
+            // Remove from class with most levels above 1
+            const reducible = scaled.filter(item => item.cls.level > 1);
+            reducible.sort((a, b) => b.cls.level - a.cls.level);
+            if (reducible.length === 0) break;
+            reducible[0].cls.level -= 1;
+            assigned -= 1;
+          }
+        }
+
+        state.inspectedChartLevel = null;
+        updateAll();
+      }
+
+      // Render Tab 3: Formulas & Legend
+      function renderFormulasTab(stats) {
+        const L = stats.L;
+        const D = stats.D;
+        const B = stats.B;
+        const bSign = B >= 0 ? `+ ${B}` : `- ${Math.abs(B)}`;
+
+        els.liveEvaluatedMath.textContent =
+          `floor((${D} ${bSign}) * (${L} - (${L} * ${L - 1}) / 95)) = floor(${D + B} * ${stats.M_L.toFixed(4)}) = ${stats.totalHp}`;
+
+        els.vttFormulaText.textContent =
+          `[[floor((${D} ${bSign}) * (${L} - (${L} * (${L - 1})) / 95))]]`;
+      }
+
+      // Master Render Function
+      function updateAll() {
+        const stats = calculateCharacterStats();
+        renderLayoutMode();
+        renderHeroCard(stats);
+        renderClassRows(stats.L);
+        renderBonusControls(stats.B);
+        renderAdvancedDashboard(stats);
+      }
+
+      // Copy Helper (iOS & iframe safe via document.execCommand)
+      function copyTextWithFeedback(text, btnEl, defaultLabel) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          const span = btnEl.querySelector('span');
+          if (span) {
+            span.textContent = 'Copied!';
+            setTimeout(() => { span.textContent = defaultLabel; }, 1500);
+          } else {
+            btnEl.textContent = 'Copied!';
+            setTimeout(() => { btnEl.textContent = defaultLabel; }, 1500);
+          }
+        } catch (e) {
+          console.error('Copy failed', e);
+        } finally {
+          document.body.removeChild(ta);
+        }
+      }
+
+      // Event Listeners: Mode Switch
+      els.modeBasicBtn.addEventListener('click', () => {
+        state.mode = 'basic';
+        updateAll();
+      });
+
+      els.modeAdvancedBtn.addEventListener('click', () => {
+        state.mode = 'advanced';
+        state.inspectedChartLevel = null;
+        updateAll();
+      });
+
+      // Event Listeners: Hero Copy & Header Reset
+      els.copyHeroHpBtn.addEventListener('click', () => {
+        const stats = calculateCharacterStats();
+        copyTextWithFeedback(`${stats.totalHp}`, els.copyHeroHpBtn, 'Copy');
+      });
+
+      els.resetAllBtn.addEventListener('click', () => {
+        state.classes = [{ id: 1, preset: 'Fighter', die: 10, level: 5 }];
+        state.nextClassId = 2;
+        state.conMod = 2;
+        state.hasTough = false;
+        state.hasAncestry = false;
+        state.miscBonus = 0;
+        state.inspectedChartLevel = null;
+        updateAll();
+      });
+
+      // Event Listeners: Class Rows Delegation
+      els.classRowsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+
+        const action = btn.dataset.action;
+        const id = Number(btn.dataset.id);
+        const cls = state.classes.find(c => c.id === id);
+        if (!cls) return;
+
+        if (action === 'set-die') {
+          cls.die = Number(btn.dataset.die);
+          const matchingPreset = CLASS_PRESETS.find(p => p.name === cls.preset);
+          if (matchingPreset && matchingPreset.name !== 'Custom' && matchingPreset.die !== cls.die) {
+            cls.preset = 'Custom';
+          }
+          state.inspectedChartLevel = null;
+          updateAll();
+        } else if (action === 'dec-level') {
+          if (cls.level > 1) {
+            cls.level -= 1;
+            state.inspectedChartLevel = null;
+            updateAll();
+          }
+        } else if (action === 'inc-level') {
+          if (getTotalLevel() < 20) {
+            cls.level += 1;
+            state.inspectedChartLevel = null;
+            updateAll();
+          }
+        } else if (action === 'remove-class') {
+          if (state.classes.length > 1) {
+            state.classes = state.classes.filter(c => c.id !== id);
+            state.inspectedChartLevel = null;
+            updateAll();
+          }
+        }
+      });
+
+      els.classRowsContainer.addEventListener('change', (e) => {
+        const select = e.target.closest('select[data-action="change-preset"]');
+        if (!select) return;
+
+        const id = Number(select.dataset.id);
+        const cls = state.classes.find(c => c.id === id);
+        if (!cls) return;
+
+        const chosenName = select.value;
+        cls.preset = chosenName;
+        const presetObj = CLASS_PRESETS.find(p => p.name === chosenName);
+        if (presetObj && chosenName !== 'Custom') {
+          cls.die = presetObj.die;
+        }
+        state.inspectedChartLevel = null;
+        updateAll();
+      });
+
+      // Add Multiclass Button
+      els.addClassBtn.addEventListener('click', () => {
+        if (state.classes.length >= 4 || getTotalLevel() >= 20) return;
+
+        const usedNames = new Set(state.classes.map(c => c.preset));
+        const fallbackCandidates = ['Wizard', 'Cleric', 'Rogue', 'Barbarian'];
+        const nextPresetName = fallbackCandidates.find(name => !usedNames.has(name)) || 'Wizard';
+        const presetObj = CLASS_PRESETS.find(p => p.name === nextPresetName) || { name: 'Wizard', die: 6 };
+
+        state.classes.push({
+          id: state.nextClassId++,
+          preset: presetObj.name,
+          die: presetObj.die,
+          level: 1
+        });
+        state.inspectedChartLevel = null;
+        updateAll();
+      });
+
+      // Per-Level Bonus Controls
+      els.conDecBtn.addEventListener('click', () => {
+        state.conMod = clamp(state.conMod - 1, -3, 10);
+        updateAll();
+      });
+
+      els.conIncBtn.addEventListener('click', () => {
+        state.conMod = clamp(state.conMod + 1, -3, 10);
+        updateAll();
+      });
+
+      els.miscDecBtn.addEventListener('click', () => {
+        state.miscBonus = clamp(state.miscBonus - 1, -2, 10);
+        updateAll();
+      });
+
+      els.miscIncBtn.addEventListener('click', () => {
+        state.miscBonus = clamp(state.miscBonus + 1, -2, 10);
+        updateAll();
+      });
+
+      els.toughPillBtn.addEventListener('click', () => {
+        state.hasTough = !state.hasTough;
+        updateAll();
+      });
+
+      els.ancestryPillBtn.addEventListener('click', () => {
+        state.hasAncestry = !state.hasAncestry;
+        updateAll();
+      });
+
+      // Chart Overlays & Touch/Mouse Scrubbing
+      els.toggleRawCurve.addEventListener('change', (e) => {
+        state.showRawCurve = e.target.checked;
+        updateAll();
+      });
+
+      els.toggleMaxCeiling.addEventListener('change', (e) => {
+        state.showMaxCeiling = e.target.checked;
+        updateAll();
+      });
+
+      let isDraggingChart = false;
+      els.curveSvg.addEventListener('pointerdown', (e) => {
+        isDraggingChart = true;
+        handleSvgScrub(e.clientX);
+      });
+      window.addEventListener('pointermove', (e) => {
+        if (isDraggingChart) {
+          handleSvgScrub(e.clientX);
+        }
+      });
+      window.addEventListener('pointerup', () => {
+        isDraggingChart = false;
+      });
+      els.curveSvg.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          handleSvgScrub(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      els.curveSvg.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          handleSvgScrub(e.touches[0].clientX);
+        }
+      }, { passive: true });
+
+      // Segmented Reference Drawer Tabs
+      els.advTabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeAdvTab = btn.dataset.advTab;
+
+          els.advTabBtns.forEach(b => {
+            const active = b.dataset.advTab === state.activeAdvTab;
+            b.className = active
+              ? 'adv-tab-btn min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-[#0d1117] shadow-xs'
+              : 'adv-tab-btn min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-semibold transition text-slate-400 hover:text-slate-200 hover:bg-[#161b22]';
+          });
+
+          els.tabPanelMatrix.classList.toggle('hidden', state.activeAdvTab !== 'matrix');
+          els.tabPanelProgression.classList.toggle('hidden', state.activeAdvTab !== 'progression');
+          els.tabPanelFormulas.classList.toggle('hidden', state.activeAdvTab !== 'formulas');
+        });
+      });
+
+      // Lookup Matrix Cell Tap Inspection & Jump Button
+      els.staticLookupMatrix.addEventListener('click', (e) => {
+        const td = e.target.closest('td[data-cell-l]');
+        if (!td) return;
+        const l = td.dataset.cellL;
+        const col = td.dataset.cellCol;
+        const hp = td.dataset.cellHp;
+        els.matrixInspectedReadout.innerHTML =
+          `Selected: <strong class="text-sky-300">[L=${l}, D+B=${col}] = ${hp} HP</strong>`;
+      });
+
+      els.jumpToCellBtn.addEventListener('click', centerActiveMatrixCell);
+
+      // 20-Level Breakdown Row Tap to Set Total Level
+      els.progressionTableBody.addEventListener('click', (e) => {
+        const tr = e.target.closest('tr[data-target-lvl]');
+        if (!tr) return;
+        const targetLvl = Number(tr.dataset.targetLvl);
+        setCharacterTotalLevel(targetLvl);
+      });
+
+      // Copy Buttons in Formulas & Legend Tab
+      els.copySheetsBtn.addEventListener('click', () => {
+        copyTextWithFeedback(els.sheetsFormulaText.textContent.trim(), els.copySheetsBtn, 'Copy Formula');
+      });
+
+      els.copyVttBtn.addEventListener('click', () => {
+        copyTextWithFeedback(els.vttFormulaText.textContent.trim(), els.copyVttBtn, 'Copy Macro');
+      });
+
+      els.copyLegendBtn.addEventListener('click', () => {
+        copyTextWithFeedback(els.printableLegendText.textContent.trim(), els.copyLegendBtn, 'Copy Legend');
+      });
+
+      // Initialize
+      updateAll();
+    })();
+  </script>
+</body>
+</html>
